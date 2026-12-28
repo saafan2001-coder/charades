@@ -79,11 +79,19 @@
     <!-- GAME SCREEN -->
     <section id="gameScreen" class="hidden flex-col items-center">
       <!-- Top Bar -->
-      <div class="w-full flex items-center justify-between mb-4 px-2">
-        <span id="activeTeamBadge" class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-[#FF5E62] text-white shadow">Team 1</span>
+      <div class="w-full flex items-center justify-between gap-2 mb-4 px-1">
+        <div class="flex items-center gap-2">
+          <button onclick="exitTurn()"
+            class="px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold bg-white border border-[#282240]/15 text-[#585070] hover:text-[#FF5E62] hover:border-[#FF5E62]/40 shadow-sm transition">
+            ← Exit Turn
+          </button>
+          <span id="activeTeamBadge" class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-[#FF5E62] text-white shadow">Team 1</span>
+        </div>
+
         <div class="text-center">
           <span id="timerText" class="text-5xl font-black tracking-tight tabular-nums">60</span>
         </div>
+
         <span id="roundScoreBadge" class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-white border border-[#282240]/10 shadow-sm">
           Got: <span id="roundGotCount">0</span>
         </span>
@@ -114,7 +122,7 @@
         </button>
       </div>
       <p class="mt-4 text-xs font-bold text-[#585070]">
-        Keyboard shortcuts: <strong>Space / Right Arrow</strong> = Got It &nbsp;•&nbsp; <strong>S / Left Arrow</strong> = Skip
+        Shortcuts: <strong>Space / →</strong> = Got It &nbsp;•&nbsp; <strong>S / ←</strong> = Skip &nbsp;•&nbsp; <strong>Esc</strong> = Exit Turn
       </p>
     </section>
 
@@ -162,7 +170,7 @@
       ],
       "مشاهير وفنانين": [
         "عمرو دياب", "محمد صلاح", "أم كلثوم", "عادل إمام", "أحمد حلمي",
-        "كريم عبدالعزيز", "تامر حسني", "شيرين عبدالوهاب", "جورج وسوف",
+        "كريم عبدالعزيز", "تامر حسني", "شيرين عبدالوهاب",
         "محمد هنيدي", "محمد سعد", "أحمد مكي", "أحمد السقا", "أبو تريكة",
         "عبدالحليم حافظ", "فؤاد المهندس", "سمير غانم", "إسعاد يونس",
         "مني زكي", "ياسمين عبدالعزيز", "ويجز", "حماقي", "بيومي فؤاد", "ماجد الكدواني"
@@ -183,7 +191,6 @@
       ]
     };
 
-    // Populate "All Mixed"
     const allItems = [];
     Object.keys(DECKS).forEach(cat => {
       if (cat === "All Mixed") return;
@@ -282,6 +289,14 @@
       }, 200);
     };
 
+    window.exitTurn = () => {
+      clearInterval(timer);
+      const gs = document.getElementById("gameScreen");
+      gs.classList.add("hidden");
+      gs.classList.remove("flex");
+      document.getElementById("setupScreen").classList.remove("hidden");
+    };
+
     function showCurrentCard() {
       if (currentIdx >= queue.length) {
         queue = shuffle(queue);
@@ -357,6 +372,9 @@
       } else if (e.code === "KeyS" || e.code === "ArrowLeft") {
         e.preventDefault();
         handleAnswer(false);
+      } else if (e.code === "Escape") {
+        e.preventDefault();
+        exitTurn();
       }
     });
 
