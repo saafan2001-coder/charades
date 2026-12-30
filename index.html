@@ -28,7 +28,7 @@
       <h1 class="text-xl sm:text-2xl font-extrabold">
         Heads Up! <span class="text-[#10B981]">TV</span>
       </h1>
-      <p class="font-arabic text-xs font-bold text-[#7B61FF]">بدون كلام — لعبة التلفزيون</p>
+      <p class="font-arabic text-xs font-bold text-[#7B61FF]">بدون كلام — عادي وعكسي</p>
     </div>
     <div class="flex items-center gap-3">
       <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl border border-[#282240]/10 shadow-sm text-sm font-extrabold">
@@ -44,13 +44,34 @@
 
     <!-- SETUP SCREEN -->
     <section id="setupScreen" class="bg-white rounded-[2.5rem] p-8 sm:p-10 border border-[#282240]/10 shadow-[0_20px_60px_rgba(40,34,64,0.08)] text-center">
-      <h2 class="text-3xl sm:text-4xl font-extrabold mb-2">Pick a Deck &amp; Turn Around!</h2>
-      <p class="font-arabic text-base font-bold text-[#585070] mb-8">
+      <h2 class="text-3xl sm:text-4xl font-extrabold mb-2">Pick a Mode &amp; Deck</h2>
+      <p id="modeRuleBanner" class="font-arabic text-base font-bold text-[#585070] mb-6">
         اللي هيخمن يقف وظهره للشاشة.. والباقي يمثّل أو يوصّف من غير ما يقول الكلمة!
       </p>
 
-      <!-- Categories -->
-      <div id="categoryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-8 max-w-3xl mx-auto"></div>
+      <!-- Mode Switcher -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl mx-auto mb-7">
+        <button id="modeNormalBtn" onclick="selectMode('normal')"
+          class="p-4 rounded-2xl border-2 text-left transition bg-[#10B981] text-white border-[#10B981] shadow-md">
+          <div class="font-extrabold text-base">1. Normal Charades (60s)</div>
+          <div class="text-xs opacity-90 font-arabic mt-0.5">ظهرك للشاشة وفريقك يوصّف — أقصى عدد كلمات في 60 ثانية</div>
+        </button>
+        <button id="modeReverseBtn" onclick="selectMode('reverse')"
+          class="p-4 rounded-2xl border-2 text-left transition bg-white text-[#282240] border-[#282240]/15 hover:border-[#7B61FF]/40">
+          <div class="font-extrabold text-base">2. Reverse Charades (3 min)</div>
+          <div class="text-xs opacity-80 font-arabic mt-0.5">أفعال فقط على الشاشة وفريقك يوجّه جسمك — 3 دقايق</div>
+        </button>
+      </div>
+
+      <!-- Categories (used in Normal mode) -->
+      <div id="categoryWrap" class="mb-8">
+        <div id="categoryGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-3xl mx-auto"></div>
+      </div>
+
+      <!-- Reverse Mode Action Deck Notice -->
+      <div id="reverseNotice" class="hidden max-w-xl mx-auto mb-8 p-4 rounded-2xl bg-[#f5f3ff] border border-[#7B61FF]/25 text-sm font-bold text-[#585070]">
+        Action-only deck active (<span id="actionCount">0</span> actions). Teammates direct the guesser's posture &amp; movement without speaking the action.
+      </div>
 
       <!-- Round Settings -->
       <div class="flex flex-wrap items-center justify-center gap-4 mb-8">
@@ -66,6 +87,7 @@
             <option value="45">45s</option>
             <option value="60" selected>60s</option>
             <option value="90">90s</option>
+            <option value="180">3 min (180s)</option>
           </select>
         </div>
       </div>
@@ -86,6 +108,7 @@
             ← Exit Turn
           </button>
           <span id="activeTeamBadge" class="px-4 py-1.5 rounded-full text-sm font-extrabold bg-[#FF5E62] text-white shadow">Team 1</span>
+          <span id="modeBadge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-[#f3e8ff] text-[#7B61FF]">Normal</span>
         </div>
 
         <div class="text-center">
@@ -191,6 +214,17 @@
       ]
     };
 
+    const REVERSE_ACTIONS = [
+      "تنظيف الأسنان بالفرشاة", "السباحة حراً", "تسلق سلم طويل", "رمي كرة سلة",
+      "ركوب دراجة", "القفز بالحبل", "تقشير بطاطس", "تقطيع بصل",
+      "توجيه طائرة", "قيادة سيارة سباق", "التقاط صورة سيلفي", "الرقص البلدي",
+      "حمل صندوق ثقيل", "تسديد ركلة جزاء", "المشي على حبل مشدود", "عزف الجيتار",
+      "عزف الدرامز", "التجديف بقارب", "إطفاء حريق", "تقديم نشرة أخبار",
+      "مسح الزجاج", "كنس الأرض", "تبديل عجلة سيارة", "فتح برطمان صعب",
+      "الاستيقاظ من النوم", "التسلل بهدوء", "رفع الأثقال", "التمثيل الصامت لروبوت",
+      "الاحتفال بهدف", "الوقوف على رجل واحدة"
+    ];
+
     const allItems = [];
     Object.keys(DECKS).forEach(cat => {
       if (cat === "All Mixed") return;
@@ -198,6 +232,7 @@
     });
     DECKS["All Mixed"] = allItems;
 
+    let gameMode = "normal"; // "normal" | "reverse"
     let selectedCategory = "All Mixed";
     let activeTeam = 1;
     let scores = { 1: 0, 2: 0 };
@@ -209,6 +244,8 @@
     let totalTime = 60;
     let roundGot = 0;
 
+    document.getElementById("actionCount").textContent = REVERSE_ACTIONS.length;
+
     function shuffle(arr) {
       const a = [...arr];
       for (let i = a.length - 1; i > 0; i--) {
@@ -217,6 +254,31 @@
       }
       return a;
     }
+
+    window.selectMode = (mode) => {
+      gameMode = mode;
+      const normalBtn = document.getElementById("modeNormalBtn");
+      const reverseBtn = document.getElementById("modeReverseBtn");
+      const timeSelect = document.getElementById("roundTime");
+
+      if (mode === "normal") {
+        normalBtn.className = "p-4 rounded-2xl border-2 text-left transition bg-[#10B981] text-white border-[#10B981] shadow-md";
+        reverseBtn.className = "p-4 rounded-2xl border-2 text-left transition bg-white text-[#282240] border-[#282240]/15 hover:border-[#7B61FF]/40";
+        document.getElementById("categoryWrap").classList.remove("hidden");
+        document.getElementById("reverseNotice").classList.add("hidden");
+        document.getElementById("modeRuleBanner").textContent =
+          "اللي هيخمن يقف وظهره للشاشة.. والباقي يمثّل أو يوصّف من غير ما يقول الكلمة!";
+        if (timeSelect.value === "180") timeSelect.value = "60";
+      } else {
+        reverseBtn.className = "p-4 rounded-2xl border-2 text-left transition bg-[#7B61FF] text-white border-[#7B61FF] shadow-md";
+        normalBtn.className = "p-4 rounded-2xl border-2 text-left transition bg-white text-[#282240] border-[#282240]/15 hover:border-[#10B981]/40";
+        document.getElementById("categoryWrap").classList.add("hidden");
+        document.getElementById("reverseNotice").classList.remove("hidden");
+        document.getElementById("modeRuleBanner").textContent =
+          "أفعال وحركات فقط — فريقك يوجّه حركة جسمك خطوة بخطوة لحد ما تعرف الفعل!";
+        timeSelect.value = "180";
+      }
+    };
 
     function renderCategories() {
       const grid = document.getElementById("categoryGrid");
@@ -249,9 +311,11 @@
     };
 
     window.startRound = () => {
-      const source = selectedCategory === "All Mixed"
-        ? DECKS["All Mixed"]
-        : DECKS[selectedCategory].map(word => ({ word, cat: selectedCategory }));
+      const source = gameMode === "reverse"
+        ? REVERSE_ACTIONS.map(word => ({ word, cat: "Reverse Action • فعل حركي" }))
+        : selectedCategory === "All Mixed"
+          ? DECKS["All Mixed"]
+          : DECKS[selectedCategory].map(word => ({ word, cat: selectedCategory }));
 
       queue = shuffle(source);
       currentIdx = 0;
@@ -260,6 +324,7 @@
       totalTime = parseInt(document.getElementById("roundTime").value, 10);
       timeLeft = totalTime;
 
+      document.getElementById("modeBadge").textContent = gameMode === "reverse" ? "Reverse (Body Coaching)" : "Normal";
       document.getElementById("setupScreen").classList.add("hidden");
       document.getElementById("summaryScreen").classList.add("hidden");
       const gs = document.getElementById("gameScreen");
@@ -333,8 +398,9 @@
       document.getElementById("gameScreen").classList.remove("flex");
       document.getElementById("summaryScreen").classList.remove("hidden");
 
+      const modeLabel = gameMode === "reverse" ? "Reverse Charades" : "Normal Charades";
       document.getElementById("summarySubtitle").textContent =
-        `Team ${activeTeam} scored +${roundGot} points!`;
+        `Team ${activeTeam} got ${roundGot} words in ${modeLabel} (+${roundGot} pts)!`;
 
       const list = document.getElementById("summaryList");
       list.innerHTML = "";
